@@ -1,0 +1,19 @@
+name: chain wait test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  waitjob:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    environment: wait-test
+    steps:
+      - name: say hi
+        run: |
+          echo "STARTED"
+          TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S %Z'
