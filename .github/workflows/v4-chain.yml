@@ -1,0 +1,54 @@
+name: V4精选 每日链式推送(云端, 不依赖GitHub定时)
+
+# 原理: 每次运行结束(无论成败)用 GITHUB_TOKEN 预约下一次 workflow_dispatch;
+# 任务挂在带 Wait timer(1420 分钟=23小时40分) 的 environment v4-daily 上,
+# 所以下一次运行会自动等到约 14:05~14:25 才开始, 脚本内部 FORCE_WAIT 再等到 14:25 扫描推送。
+# 不依赖 GitHub 的 schedule 定时器(新账号的 schedule 注册可能延迟数小时~数天)。
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    environment: v4-daily
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 计算北京时间日期
+        id: day
+        run: echo "d=$(TZ=Asia/Shanghai date +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - name: 检查今日是否已推送过(缓存去重)
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: pushed.flag
+          key: v4-pushed-${{ steps.day.outputs.d }}
+      - name: 运行 V4精选筛选并推送
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
+          FORCE_WAIT: 'true'
+          WAIT_UNTIL: '14:25'
+          DRY_RUN: 'false'
+          IGNORE_WINDOW: 'false'
+          TEST_TAG: 'false'
+        run: python v4_push.py
+      - name: 记录今日已推送(缓存去重)
+        if: steps.cache.outputs.cache-hit != 'true' && hashFiles('pushed.flag') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: pushed.flag
+          key: v4-pushed-${{ steps.day.outputs.d }}
+      - name: 预约下一次运行(链式触发, 失败也继续)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run v4-chain.yml --repo "${{ github.repository }}" --ref main
