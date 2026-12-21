@@ -1,0 +1,57 @@
+name: V4精选推送(云端,电脑关机也能跑)
+
+on:
+  schedule:
+    # 北京时间 (UTC+8) 周一至周五 14:15 触发; 脚本内部会等到 14:25 再开始扫描
+    - cron: '15 6 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '只打印不推送 (true/false)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+      ignore_window:
+        description: '忽略时间/交易日限制 (手动测试用 true/false)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+      test_tag:
+        description: '标题加 [测试] (true/false)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v4-push
+  cancel-in-progress: false
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 运行 V4精选筛选并推送
+        env:
+          SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          IGNORE_WINDOW: ${{ inputs.ignore_window }}
+          TEST_TAG: ${{ inputs.test_tag }}
+          WAIT_UNTIL: '14:25'
+        run: python v4_push.py
