@@ -315,8 +315,11 @@ def main():
         target = parse_hhmm(a.wait_until)
         if cur < target:
             wait_sec = (target - cur) * 60 - now.second
-            if wait_sec > 3600:
+            if wait_sec > 3600 and not env_flag('FORCE_WAIT'):
                 log('距离 {} 超过1小时, 跳过'.format(a.wait_until))
+                return 0
+            if wait_sec > 5.5 * 3600:
+                log('等待时间超过5.5小时, 跳过')
                 return 0
             log('等待到 {} 再扫描 (约{}分钟)'.format(a.wait_until, wait_sec // 60))
             time.sleep(max(0, wait_sec))
@@ -403,6 +406,13 @@ def main():
     resp = send_serverchan(key, title, desp)
     log('推送成功: {} 候选={} pushid={}'.format(
         title, len(picks), (resp.get('data') or {}).get('pushid', '')))
+    if not test_tag:
+        try:
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                   'pushed.flag'), 'w', encoding='utf-8') as fh:
+                fh.write(today + '\n')
+        except Exception as e:  # noqa: BLE001
+            log('写 pushed.flag 失败: {}'.format(e))
     return 0
 
 

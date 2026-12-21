@@ -30,6 +30,14 @@ on:
         options:
           - 'false'
           - 'true'
+      force_wait:
+        description: '强制后台等待到14:25 (超过1小时也等, 手动兜底 true/false)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
 
 permissions:
   contents: read
@@ -41,17 +49,36 @@ concurrency:
 jobs:
   push:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 330
+    outputs:
+      day: ${{ steps.day.outputs.d }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: 计算北京时间日期
+        id: day
+        run: echo "d=$(TZ=Asia/Shanghai date +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - name: 检查今日是否已推送过(缓存去重)
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: pushed.flag
+          key: v4-pushed-${{ steps.day.outputs.d }}
       - name: 运行 V4精选筛选并推送
+        if: steps.cache.outputs.cache-hit != 'true'
         env:
           SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
           DRY_RUN: ${{ inputs.dry_run }}
           IGNORE_WINDOW: ${{ inputs.ignore_window }}
           TEST_TAG: ${{ inputs.test_tag }}
+          FORCE_WAIT: ${{ inputs.force_wait }}
           WAIT_UNTIL: '14:25'
         run: python v4_push.py
+      - name: 记录今日已推送(缓存去重)
+        if: steps.cache.outputs.cache-hit != 'true' && hashFiles('pushed.flag') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: pushed.flag
+          key: v4-pushed-${{ steps.day.outputs.d }}
