@@ -1,8 +1,8 @@
 # V4精选 云端推送（GitHub Actions + Server酱）
 
-> 当前状态（2026-12-21 已部署）：仓库 https://github.com/qq1446565165-stack/v4-push ，Secret `SERVERCHAN_SENDKEY` 已配置，手动测试推送成功。注意：这个 GitHub 账号是 2026-12-21 刚注册的新账号，GitHub 对新账号/新仓库的 schedule 定时触发有注册延迟（通常数小时~48 小时不等），延迟期内到点可能不触发。今天（12-21）已用一次后台长等待任务兜底，14:25 会推送；等定时激活后即可完全无人值守。临时探针工作流 `.github/workflows/sched-test.yml`（每5分钟）用来确认定时是否已激活，确认后可删除。
+> 当前状态（2026-12-21 已部署）：仓库 https://github.com/qq1446565165-stack/v4-push ，Secret `SERVERCHAN_SENDKEY` 已配置，手动测试推送成功。该 GitHub 账号是 2026-12-21 刚注册的新账号，实测 GitHub 的 schedule 定时约 50 分钟仍未触发（新账号/新仓库 schedule 注册延迟通常数小时~数天），所以**不再依赖 schedule**，改为自维持链式工作流 `v4-chain.yml`：任务挂在 environment `v4-daily`（Wait timer 1420 分钟 = 23 小时 40 分）上，每次跑完用 GITHUB_TOKEN 自动 `workflow_dispatch` 下一次。第一次链已于 12-21 11:18 预约（run 50720216329，预计 12-22 10:58 解冻等环境 timer、14:25 扫描推送），之后每天自动接力。今天 12-21 的推送由已启动的后台长等待任务（run 50719519423，force_wait）在 14:25 完成。`v4-push.yml` 只保留手动测试/兜底（无定时）。
 
-电脑完全关机、断网也能用：由 GitHub 的服务器在北京时间 **周一至周五 14:17 触发**，脚本等到 **14:25** 开始扫描，几秒~1 分钟出结果，然后通过 **Server酱** 推送到微信。规则与电脑端【V4精选】/ `推送V4精选.ps1` 一致：
+电脑完全关机、断网也能用：由 GitHub 服务器上的链式工作流自动接力（约 14:05~14:25 开始/解冻，周末自动跳过推送但链继续），脚本等到 **14:25** 开始扫描，几秒~1 分钟出结果，然后通过 **Server酱** 推送到微信。规则与电脑端【V4精选】/ `推送V4精选.ps1` 一致：
 
 - 剔除 ST / 退市股
 - 量能Δ > 0（当日成交量为 3/5/7 日最低＝缩量）
@@ -81,23 +81,21 @@ universe.csv                      ← 股票池（3053 只主板）
 
 `dry_run=false` 时最后一行会是 `推送成功: V4精选 12-21 N只 候选=N pushid=...`，手机微信应收到消息。
 
-### 第 6 步：确认定时
+### 第 6 步：确认链式定时（已改为链式，不依赖 schedule）
 
-不用再做任何事，工作日北京时间 14:17 GitHub 会自动触发。可以在 Actions 页面看到历史运行记录。
-（如果当天是手动/兜底触发的：在 Actions → 该工作流 → Run workflow 里把 dry_run=false、ignore_window=false、test_tag=false，如果是上午想让它等到 14:25 再跑，可把 force_wait 选 true，最长等 5.5 小时。同一北京日期内已成功推送过会通过 Actions 缓存自动去重，不会重复发。手机浏览器登录 GitHub 也能这样点 Run workflow。）
+已部署时不用再配置：`.github/workflows/v4-chain.yml` 每次运行结束（无论成功失败）都会自动预约下一次；你只需在 Actions 页面看到 `v4-chain.yml` 的运行记录不断出现即可。不要手动改 environment `v4-daily` 的 Wait timer，否则节奏会变。
+(手动兜底：在 Actions → `V4精选推送(云端,电脑关机也能跑)`（v4-push.yml）点 Run workflow，dry_run=false、ignore_window=false、test_tag=false，若是上午想让它等到 14:25 再跑可把 force_wait 选 true（最长等 5.5 小时）。同一北京日期内已成功推送过会通过 Actions 缓存自动去重，不会重复发。手机浏览器登录 GitHub 也能这样点。)
 
 ---
 
 ## 二、时间说明（重要）
 
-- 定时写的是 **UTC 06:17 = 北京时间 14:17**（故意用奇数分钟，减轻整点拥堵延迟）。
-- GitHub Actions 的定时并不保证秒级准时，**通常会延迟几分钟**（偶尔十几分钟）。
-- 脚本内部会 **等到北京时间 14:25 才开始扫描**；如果你想让推送更早/更晚，改 `.github/workflows/v4-push.yml` 里两个地方：
-  - `cron: '17 6 * * 1-5'`（14:17 触发）
-  - `WAIT_UNTIL: '14:25'`（扫描开始时间）
-- 如果到 **14:55** 之后这次任务才启动，脚本会直接跳过（避免收盘后才推盘中数据）。
-- 每次运行包含等待时间，约 12~25 分钟。当前仓库已设为 Public，公开仓库 Actions 标准运行器免费；Private 每月 2000 分钟，约 22 个交易日 × 15 分钟 ≈ 330 分钟也够用。
-- 新账号/新仓库的 schedule 可能要等一段时间才被 GitHub 调度器注册（社区反馈 1 小时~2 天不等）。若超时没触发，可先用 `force_wait` 手动兜底，或告知我排查。
+- 主运行方式 `.github/workflows/v4-chain.yml`：任务挂在 environment `v4-daily`（Wait timer = 1420 分钟）上，每次运行结束用 GITHUB_TOKEN 自动 `workflow_dispatch` 下一次。第一次链解冻约在次日 10:58（12-21 11:18 预约），由 `FORCE_WAIT` 等到 14:25 再扫描；之后每次约 14:05~14:10 解冻，等约 15~20 分钟到 14:25 扫描；周末运行跳过推送，但链继续；如果 GitHub 排队导致某次晚于 14:55，脚本跳过当天，链自动在后续几天把时间修正回 14:25 附近。
+- 脚本内部会 **等到北京时间 14:25 才开始扫描**（改时间要同时改 `v4-chain.yml` 的 `WAIT_UNTIL` 和 `v4_push.py` 默认值；等环境 timer 只有 23h40m，所以通常会在 14:05 左右解冻）。
+- 若到 **14:55** 之后这次任务才启动，脚本会直接跳过（避免收盘后才推盘中数据）。
+- 每次运行包含等待时间（长等待任务在 GitHub 上跑着不计费本地、24 小时上限 6 小时；当前单 job 超时设 330 分钟够用）。当前仓库为 Public，公开仓库 Actions 标准运行器免费；若改私有，每月免费 2000 分钟，约 22 交易日 × (15~20 分钟) ≈ 330~440 分钟也够。
+- 为什么不用 `schedule`：新账号（今天刚注册）的 schedule 注册延迟实测不可靠（部署后 50 分钟无一次触发），已删除定时触发，避免和链式任务撞车导致重复推送（缓存去重只是第二道保险）。
+- 链断了怎么办（手动 Run workflow `v4-chain.yml` 一次即可重新起链；确认 environment `v4-daily` 还存在且 Wait timer=1420）。链式任务使用 GITHUB_TOKEN 触发下一次，若 GitHub 更改限制会失败，届时改回 schedule 或手动触发均可。
 
 ---
 
@@ -142,7 +140,8 @@ universe.csv                      ← 股票池（3053 只主板）
 
 | 文件 | 作用 |
 |---|---|
-| `.github/workflows/v4-push.yml` | 定时任务：工作日 14:17 触发，330 分钟超时（支持 force_wait 长等待 + 按日缓存去重） |
+| `.github/workflows/v4-chain.yml` | **主链**：environment v4-daily Wait timer 23h40m + FORCE_WAIT 到 14:25 + 结束自动预约下一次；按日缓存去重 |
+| `.github/workflows/v4-push.yml` | 手动触发/测试/兜底（无定时；force_wait 最长等 5.5h；按日缓存去重） |
 | `v4_push.py` | 云端脚本：等待到 14:25 → 批量行情 → 筛 V4精选 → 算量能Δ → Server酱推送 |
 | `universe.csv` | 主板股票代码池（3053 只） |
 
