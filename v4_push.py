@@ -248,7 +248,7 @@ def build_message(picks, now, market_med, test_tag):
         lines.append('市场中位涨幅: {:.2f}%'.format(market_med))
     lines.append('评分 -- = 云端只跑筛选, 不计算电脑端程序评分(★增强组请以电脑程序为准)')
     lines.append('')
-    lines.append('注意: 这是云端盘中扫描(约14:25), 量能Δ与涨幅是盘中值, 收盘前请复核条件仍满足; 尾盘买入参考。')
+    lines.append('注意: 这是云端盘中扫描(约14:45), 量能Δ与涨幅是盘中值, 收盘前请复核条件仍满足; 尾盘买入参考。')
     lines.append('推送时间: ' + now.strftime('%m-%d %H:%M'))
     lines.append('历史参考: 15个整日快照/127条, 按"次日开盘买、尾盘卖"口径均值+1.60%(胜率70.9%); 尾盘买入口径未单独验证, 样本少、非必然, 不构成投资建议。')
     return title, '\n'.join(lines)
@@ -295,7 +295,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--universe', default=os.path.join(
         os.path.dirname(os.path.abspath(__file__)), 'universe.csv'))
-    ap.add_argument('--wait-until', default=os.environ.get('WAIT_UNTIL', '14:25'))
+    ap.add_argument('--wait-until', default=os.environ.get('WAIT_UNTIL', '14:45'))
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--ignore-window', action='store_true')
     ap.add_argument('--test-tag', action='store_true')

@@ -2,7 +2,7 @@ name: V4精选 每日链式推送(云端, 不依赖GitHub定时)
 
 # 原理: 每次运行结束(无论成败)用 GITHUB_TOKEN 预约下一次 workflow_dispatch;
 # 任务挂在带 Wait timer(1420 分钟=23小时40分) 的 environment v4-daily 上,
-# 所以下一次运行会自动等到约 14:05~14:25 才开始, 脚本内部 FORCE_WAIT 再等到 14:25 扫描推送。
+# 所以下一次运行会自动等到约 14:05~14:27 才开始, 脚本内部 FORCE_WAIT 再等到 14:45 扫描推送。
 # 不依赖 GitHub 的 schedule 定时器(新账号的 schedule 注册可能延迟数小时~数天)。
 
 on:
@@ -36,7 +36,7 @@ jobs:
         env:
           SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
           FORCE_WAIT: 'true'
-          WAIT_UNTIL: '14:25'
+          WAIT_UNTIL: '14:45'
           DRY_RUN: 'false'
           IGNORE_WINDOW: 'false'
           TEST_TAG: 'false'

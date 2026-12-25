@@ -28,7 +28,7 @@ on:
           - 'false'
           - 'true'
       force_wait:
-        description: '强制后台等待到14:25 (超过1小时也等, 手动兜底 true/false)'
+        description: '强制后台等待到14:45 (超过1小时也等, 手动兜底 true/false)'
         required: false
         default: 'false'
         type: choice
@@ -38,6 +38,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 concurrency:
   group: v4-push
@@ -71,7 +72,7 @@ jobs:
           IGNORE_WINDOW: ${{ inputs.ignore_window }}
           TEST_TAG: ${{ inputs.test_tag }}
           FORCE_WAIT: ${{ inputs.force_wait }}
-          WAIT_UNTIL: '14:25'
+          WAIT_UNTIL: '14:45'
         run: python v4_push.py
       - name: 记录今日已推送(缓存去重)
         if: steps.cache.outputs.cache-hit != 'true' && hashFiles('pushed.flag') != ''
@@ -79,3 +80,8 @@ jobs:
         with:
           path: pushed.flag
           key: v4-pushed-${{ steps.day.outputs.d }}
+      - name: 预约下一次链式运行(仅 force_wait 手动兜底时恢复链)
+        if: always() && inputs.force_wait == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run v4-chain.yml --repo "${{ github.repository }}" --ref main
